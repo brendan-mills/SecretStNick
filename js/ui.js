@@ -57,6 +57,22 @@ export function confirmBox(title, body, yes) {
   });
 }
 
+/** Asks for one line of text. Resolves to the trimmed text, or null if cancelled. */
+export function askText(title, value, maxlength, yes) {
+  return new Promise((resolve) => {
+    const input = h("input", { value, maxlength, required: true, pattern: ".*\\S.*", "aria-label": title });
+    const box = h("dialog", {}, h("form", { method: "dialog", class: "stack" },
+      h("h2", {}, title), input,
+      h("div", { class: "row" },
+        h("button", { type: "button", onclick: () => box.close("no") }, "Cancel"),
+        h("button", { value: "yes", class: "primary" }, yes))));
+    box.onclose = () => { resolve(box.returnValue === "yes" ? input.value.trim() : null); box.remove(); };
+    document.body.append(box);
+    box.showModal();
+    input.select();
+  });
+}
+
 export async function copy(text, done) {
   try { await navigator.clipboard.writeText(text); toast(done); }
   catch { prompt("Copy this link:", text); }

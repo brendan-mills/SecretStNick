@@ -1,7 +1,7 @@
 // A pretend backend for trying the app locally: open http://localhost:8123/?demo
 // It keeps data in this browser and syncs between tabs. Never used on the live site.
 const KEY = "ssn-demo";
-const load = () => JSON.parse(localStorage.getItem(KEY)) ?? { ex: {}, claimed: false, current: null };
+const load = () => JSON.parse(localStorage.getItem(KEY)) ?? { ex: {}, claimed: false };
 const watchers = new Set();
 const ping = () => watchers.forEach((w) => w());
 addEventListener("storage", (e) => { if (e.key === KEY) ping(); });
@@ -35,10 +35,10 @@ export const signIn = async () => { sessionStorage.demoIn = "1"; tellAdmin(); };
 export const signOut = async () => { sessionStorage.removeItem("demoIn"); tellAdmin(); };
 export const claim = () => change((d) => { d.claimed = true; });
 
-export const getCurrent = async () => load().current;
+export const watchExchanges = (cb) => watch((d) =>
+  Object.entries(d.ex).map(([id, x]) => ({ id, ...x.info })).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)), cb);
 export const createExchange = (id, name) => change((d) => {
-  d.ex[id] = { info: { name, message: "", status: "open", names: [], drawId: null }, settings: { couples: [], adminToken: null }, players: {}, matches: {} };
-  d.current = id;
+  d.ex[id] = { info: { name, message: "", status: "open", names: [], drawId: null, createdAt: Date.now() }, settings: { couples: [], adminToken: null }, players: {}, matches: {} };
 });
 export const watchExchange = (id, cb) => watch((d) => d.ex[id]?.info, cb);
 export const updateExchange = (id, patch) => change((d) => Object.assign(d.ex[id].info, patch));

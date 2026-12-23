@@ -43,12 +43,17 @@ export const signIn = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const signOut = () => fbSignOut(auth);
 export const claim = () => setDoc(doc(db, "config", "admin"), { uid: auth.currentUser.uid });
 
-export const getCurrent = async () => (await getDoc(doc(db, "config", "state"))).data()?.current ?? null;
+/** Every exchange, newest first. Ones made before dates were saved come last. */
+export const watchExchanges = (cb, onError) =>
+  onSnapshot(collection(db, "exchanges"), { includeMetadataChanges: true }, (s) => {
+    // The cache may only know the exchange you had open, so wait for the full list.
+    if (s.metadata.fromCache) return;
+    cb(rows(s).sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)));
+  }, onError);
 export async function createExchange(id, name) {
   const batch = writeBatch(db);
-  batch.set(exchange(id), { name, message: "", status: "open", names: [], drawId: null });
+  batch.set(exchange(id), { name, message: "", status: "open", names: [], drawId: null, createdAt: serverTimestamp() });
   batch.set(settings(id), { couples: [], adminToken: null });
-  batch.set(doc(db, "config", "state"), { current: id });
   await batch.commit();
 }
 

@@ -17,12 +17,13 @@ export function start(root, store, id, linkToken) {
   let info, me, editing = false, removed = false, stopMe;
   let overlay = null, globeStart = 0, shownDraw = null, run = 0;
 
-  // One element for the whole visit, so edits show up on whatever screen is open.
+  // These stay in place for the whole visit, so edits show up on whatever screen is open.
+  const title = h("h1", {}, "Secret St. Nick");
   const noteText = h("p", { class: "note-text" });
   const note = h("section", { class: "panel note", hidden: true }, h("h2", {}, "From the organizer"), noteText);
 
   const page = (...body) => fill(root,
-    h("header", { class: "hero" }, h("h1", {}, info?.name ?? "Secret St. Nick")),
+    h("header", { class: "hero" }, title),
     note,
     h("div", { class: "stack" }, ...body));
 
@@ -121,6 +122,7 @@ export function start(root, store, id, linkToken) {
   if (token) follow();
   store.watchExchange(id, (x) => {
     info = x;
+    title.textContent = x?.name ?? "Secret St. Nick";
     noteText.textContent = x?.message ?? "";
     note.hidden = !x?.message;
     render();

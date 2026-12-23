@@ -1,10 +1,11 @@
 // The organizer's side: sign in, invite, manage the group, draw, redraw.
-import { h, fill, action, confirmBox, copy, explain, playerForm, toast } from "./ui.js";
+import { h, fill, action, askText, confirmBox, copy, explain, playerForm, toast } from "./ui.js";
 import { globe, gift } from "./scene.js";
 import { inviteLink, privateLink, secret } from "./links.js";
 import { activeCouples, draw, whyNot } from "./draw.js";
 
 const GLOBE_MS = 4500;
+const LAST = "ssn-last-open"; // the exchange this tab had open
 const QR_LIB = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm";
 
 export function start(root, store) {
@@ -26,29 +27,59 @@ export function start(root, store) {
       return page(hero("Secret St. Nick"), h("div", { class: "panel stack center" },
         h("h2", {}, "Set yourself up as organizer"),
         h("p", {}, "This Google account will be the only one that can run gift exchanges on this site."),
-        h("button", { class: "primary big", onclick: action(async () => { await store.claim(); await home(); }) }, "Make me the organizer"), signOutBtn()));
+        h("button", { class: "primary big", onclick: action(async () => { await store.claim(); home(); }) }, "Make me the organizer"), signOutBtn()));
     }
     if (role === "other") {
       return page(hero("Secret St. Nick"), h("div", { class: "panel stack center" },
         h("p", {}, "This site already has an organizer, and it isn't this Google account."), signOutBtn()));
     }
-    home().catch(explain);
+    home();
   }
 
-  async function home() {
+  /** Reopens the exchange you were in, goes straight to an only one, or lists them all. */
+  function home() {
+    let first = true;
+    list((all) => {
+      if (!first) return false;
+      first = false;
+      const last = all.find((x) => x.id === sessionStorage.getItem(LAST)) ?? (all.length === 1 ? all[0] : null);
+      if (last) manage(last.id);
+      else if (!all.length) create();
+      return !!last || !all.length;
+    });
+  }
+
+  const summary = ({ status, names }) => ({
+    open: "Open for joining", drawing: "Drawing names",
+  })[status] ?? `Names drawn for ${names.length} people`;
+
+  function list(intercept = () => false) {
     cleanup();
-    const id = await store.getCurrent();
-    id ? manage(id) : create();
+    let done = false;
+    const stop = store.watchExchanges((all) => {
+      if (done) return;
+      if (intercept(all)) { done = true; return; }
+      page(hero("Your exchanges"),
+        h("div", { class: "stack" },
+          h("ul", { class: "stack list-cards" }, all.map((x) => h("li", {},
+            h("button", { class: "card", onclick: () => manage(x.id) }, h("b", {}, x.name), h("span", {}, summary(x)))))),
+          h("button", { class: "primary big", onclick: () => create(() => list()) }, "New exchange"),
+          h("p", { class: "center" }, signOutBtn())));
+    }, explain);
+    // manage() and create() run their own cleanup, which must also stop this list.
+    if (done) stop(); else stops.push(stop);
   }
 
   function create(onCancel) {
+    cleanup();
     const name = h("input", { maxlength: 60, required: true, value: `Secret Santa ${new Date().getFullYear()}` });
     page(hero("Start a gift exchange"), h("form", {
       class: "panel stack",
       onsubmit: action(async () => {
         if (!name.value.trim()) throw new Error("Please give the exchange a name.");
-        await store.createExchange(secret(), name.value.trim());
-        await home();
+        const id = secret();
+        await store.createExchange(id, name.value.trim());
+        manage(id);
       }),
     }, h("label", {}, "Exchange name", name), h("button", { type: "submit", class: "primary big" }, "Create"),
       onCancel && h("button", { type: "button", onclick: onCancel }, "Cancel")),
@@ -56,6 +87,8 @@ export function start(root, store) {
   }
 
   function manage(id) {
+    cleanup();
+    sessionStorage.setItem(LAST, id);
     let info, settings, players;
     let meMode = null;      // "form" while the organizer fills in their details
     let drawing = false;    // this tab is running the draw
@@ -65,7 +98,16 @@ export function start(root, store) {
     const invite = box(), message = box(), people = box(), mine = box(), couples = box(), controls = box("stack"), all = box();
     const title = h("h1", {});
     root.classList.add("wide");
-    fill(root, h("header", { class: "hero" }, title),
+    fill(root, h("header", { class: "hero" },
+      h("div", {}, h("button", { class: "link", onclick: () => { sessionStorage.removeItem(LAST); list(); } }, "All exchanges")),
+      title,
+      h("div", {}, h("button", {
+        class: "link",
+        onclick: action(async () => {
+          const name = await askText("Rename this exchange", info.name, 60, "Save");
+          if (name && name !== info.name) await store.updateExchange(id, { name });
+        }),
+      }, "Rename"))),
       h("div", { class: "stack columns" },
         h("div", { class: "stack" }, invite, message, mine),
         h("div", { class: "stack" }, people, couples, controls, all, h("p", { class: "center" }, signOutBtn()))));
@@ -225,13 +267,6 @@ export function start(root, store) {
 
     function renderControls() {
       const reason = whyNot(players.map((p) => p.id), settings.couples);
-      const startNew = h("button", {
-        onclick: action(async () => {
-          if (await confirmBox("Start a new exchange?", "You'll get a new invite link and an empty group. Friends can still open their matches from this one, but you won't be able to manage it.", "Continue")) {
-            cleanup(); create(() => home().catch(explain));
-          }
-        }),
-      }, "Start a new exchange");
       if (info.status === "open") {
         fill(controls,
           h("button", {
@@ -257,7 +292,7 @@ export function start(root, store) {
             onclick: action(async () => {
               if (await confirmBox("Reopen the group?", "All current matches are deleted so people can join or be removed. You'll need to draw again.", "Reopen")) await store.reopen(id);
             }),
-          }, "Reopen the group"), startNew);
+          }, "Reopen the group"));
       }
     }
 

@@ -3,6 +3,7 @@
 A mobile-first Secret Santa web app. Plain HTML, CSS and JavaScript with no build step. Firebase stores the data.
 
 - The organizer signs in with Google at the site's root. Friends join by link or QR code, without an account.
+- The organizer can run several exchanges at once, each with its own link and QR code.
 - Nobody draws themselves, no two people draw each other, and couples never draw each other.
 
 ## Setup
