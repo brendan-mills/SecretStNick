@@ -17,8 +17,13 @@ export function start(root, store, id, linkToken) {
   let info, me, editing = false, removed = false, stopMe;
   let overlay = null, globeStart = 0, shownDraw = null, run = 0;
 
+  // One element for the whole visit, so edits show up on whatever screen is open.
+  const noteText = h("p", { class: "note-text" });
+  const note = h("section", { class: "panel note", hidden: true }, h("h2", {}, "From the organizer"), noteText);
+
   const page = (...body) => fill(root,
     h("header", { class: "hero" }, h("h1", {}, info?.name ?? "Secret St. Nick")),
+    note,
     h("div", { class: "stack" }, ...body));
 
   const showGlobe = (names) => {
@@ -114,7 +119,12 @@ export function start(root, store, id, linkToken) {
   }
 
   if (token) follow();
-  store.watchExchange(id, (x) => { info = x; render(); }, (e) => {
+  store.watchExchange(id, (x) => {
+    info = x;
+    noteText.textContent = x?.message ?? "";
+    note.hidden = !x?.message;
+    render();
+  }, (e) => {
     explain(e);
     hideGlobe();
     page(h("p", { class: "center" }, "The exchange couldn't load."),

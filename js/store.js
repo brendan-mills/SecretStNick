@@ -46,7 +46,7 @@ export const claim = () => setDoc(doc(db, "config", "admin"), { uid: auth.curren
 export const getCurrent = async () => (await getDoc(doc(db, "config", "state"))).data()?.current ?? null;
 export async function createExchange(id, name) {
   const batch = writeBatch(db);
-  batch.set(exchange(id), { name, status: "open", names: [], drawId: null });
+  batch.set(exchange(id), { name, message: "", status: "open", names: [], drawId: null });
   batch.set(settings(id), { couples: [], adminToken: null });
   batch.set(doc(db, "config", "state"), { current: id });
   await batch.commit();

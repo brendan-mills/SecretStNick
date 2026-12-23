@@ -62,12 +62,12 @@ export function start(root, store) {
     let ownDraw = null;     // draw whose gift is on screen
     let allDraw = null;     // draw whose full list is on screen
     const box = (cls = "panel stack") => h("section", { class: cls });
-    const invite = box(), people = box(), mine = box(), couples = box(), controls = box("stack"), all = box();
+    const invite = box(), message = box(), people = box(), mine = box(), couples = box(), controls = box("stack"), all = box();
     const title = h("h1", {});
     root.classList.add("wide");
     fill(root, h("header", { class: "hero" }, title),
       h("div", { class: "stack columns" },
-        h("div", { class: "stack" }, invite, mine),
+        h("div", { class: "stack" }, invite, message, mine),
         h("div", { class: "stack" }, people, couples, controls, all, h("p", { class: "center" }, signOutBtn()))));
 
     const link = inviteLink(id);
@@ -80,6 +80,35 @@ export function start(root, store) {
       const code = qrcode(0, "M"); code.addData(link); code.make();
       qr.innerHTML = code.createSvgTag({ scalable: true, margin: 8 });
     }).catch(() => { qr.hidden = true; toast("The QR code couldn't load. You can still share the link."); });
+
+    let savedMessage = "";
+    const messageInput = h("textarea", {
+      maxlength: 500, "aria-label": "Message to everyone",
+      placeholder: "Where: Northgate Mall\nPrice cap: $30",
+      oninput: () => { messageBtn.disabled = messageInput.value.trim() === savedMessage; },
+    });
+    const messageBtn = h("button", {
+      disabled: true,
+      onclick: async () => {
+        const text = messageInput.value.trim();
+        messageBtn.disabled = true;
+        try {
+          await store.updateExchange(id, { message: text });
+          toast(text ? "Message saved. Everyone can see it." : "Message removed.");
+        } catch (e) { explain(e); messageBtn.disabled = false; }
+      },
+    }, "Save message");
+    message.append(h("h2", {}, "Message to everyone"),
+      h("p", { class: "muted" }, "Where you're shopping, the price cap, the date. You can change it any time."),
+      messageInput, messageBtn);
+
+    function renderMessage() {
+      const latest = info.message ?? "";
+      // Don't overwrite something half-typed.
+      if (messageInput.value.trim() === savedMessage) messageInput.value = latest;
+      savedMessage = latest;
+      messageBtn.disabled = messageInput.value.trim() === savedMessage;
+    }
 
     const nameOf = (token) => players.find((p) => p.id === token)?.name ?? "Someone";
 
@@ -259,7 +288,7 @@ export function start(root, store) {
       if (!info || !settings || !players) return;
       title.textContent = info.name;
       invite.hidden = info.status !== "open";
-      renderPeople(); renderMine(); renderCouples(); renderControls(); renderAll();
+      renderMessage(); renderPeople(); renderMine(); renderCouples(); renderControls(); renderAll();
     }
     stops = [
       store.watchExchange(id, (x) => { info = x; render(); }, explain),

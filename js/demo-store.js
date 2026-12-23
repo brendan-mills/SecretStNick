@@ -37,7 +37,7 @@ export const claim = () => change((d) => { d.claimed = true; });
 
 export const getCurrent = async () => load().current;
 export const createExchange = (id, name) => change((d) => {
-  d.ex[id] = { info: { name, status: "open", names: [], drawId: null }, settings: { couples: [], adminToken: null }, players: {}, matches: {} };
+  d.ex[id] = { info: { name, message: "", status: "open", names: [], drawId: null }, settings: { couples: [], adminToken: null }, players: {}, matches: {} };
   d.current = id;
 });
 export const watchExchange = (id, cb) => watch((d) => d.ex[id]?.info, cb);

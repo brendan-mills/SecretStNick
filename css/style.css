@@ -61,6 +61,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .who b { display: block; }
 .who span { color: var(--muted); font-size: .9375rem; white-space: pre-wrap; }
 .couple { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.note { margin-bottom: 1rem; border-color: var(--gold); text-align: center; }
+.note h2 { font-size: 1.1rem; color: var(--gold); margin-bottom: .35rem; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .count { font-family: var(--display); font-size: 1.35rem; color: var(--gold); }
 
